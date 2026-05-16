@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lexis — Document Q&A</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Geist+Mono:wght@300;400;500&family=Instrument+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --cream:#f5f0e8;
+  --cream2:#ede8df;
+  --ink:#1a1714;
+  --ink2:#3d3830;
+  --ink3:#6b6358;
+  --amber:#c4872a;
+  --amber-light:#f0d5a0;
+  --amber-pale:#faf3e4;
+  --rust:#8b3a1e;
+  --sage:#3d5c40;
+  --border:#d4cec4;
+  --border2:#b8b0a4;
+  --radius:4px;
+  --shadow:0 2px 16px rgba(26,23,20,0.08), 0 1px 4px rgba(26,23,20,0.04);
+  --shadow-lg:0 8px 40px rgba(26,23,20,0.12), 0 2px 8px rgba(26,23,20,0.06);
+}
+
+html{scroll-behavior:smooth;}
+
+body{
+  background:var(--cream);
+  color:var(--ink);
+  font-family:'Instrument Sans',sans-serif;
+  font-size:15px;
+  line-height:1.65;
+  min-height:100vh;
+  display:grid;
+  grid-template-columns:360px 1fr;
+  grid-template-rows:auto 1fr;
+}
+
+/* ── Paper texture overlay ─────────────────────────────── */
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ── Top bar ───────────────────────────────────────────── */
+.topbar{
+  grid-column:1/-1;
+  background:var(--ink);
+  color:var(--cream);
+  padding:14px 32px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  position:sticky;
+  top:0;
+  z-index:100;
+  border-bottom:2px solid var(--amber);
+}
+
+.brand{
+  font-family:'Playfair Display',serif;
+  font-size:22px;
+  font-weight:900;
+  letter-spacing:-0.5px;
+  display:flex;
+  align-items:baseline;
+  gap:2px;
+}
+
+.brand em{color:var(--amber);font-style:normal;}
+
+.brand-sub{
+  font-family:'Geist Mono',monospace;
+  font-size:10px;
+  color:rgba(245,240,232,0.45);
+  font-weight:300;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  margin-left:14px;
+}
+
+.topbar-right{
+  font-family:'Geist Mono',monospace;
+  font-size:11px;
+  color:rgba(245,240,232,0.4);
+  letter-spacing:1px;
+}
+
+/* ── Sidebar ───────────────────────────────────────────── */
+.sidebar{
+  background:var(--cream2);
+  border-right:1px solid var(--border);
+  padding:32px 28px;
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+  position:sticky;
+  top:53px;
+  height:calc(100vh - 53px);
+  overflow-y:auto;
+  z-index:1;
+}
+
+/* ── Upload zone ───────────────────────────────────────── */
+.section-label{
+  font-family:'Geist Mono',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:var(--ink3);
+  margin-bottom:12px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.section-label::after{
+  content:'';
+  flex:1;
+  height:1px;
+  background:var(--border);
+}
+
+.upload-zone{
+  border:1.5px dashed var(--border2);
+  border-radius:var(--radius);
+  background:var(--cream);
+  padding:32px 20px;
+  text-align:center;
+  cursor:pointer;
+  transition:all 0.2s;
+  position:relative;
+}
+
+.upload-zone:hover,.upload-zone.drag{
+  border-color:var(--amber);
+  background:var(--amber-pale);
+}
+
+.upload-icon{
+  width:48px;height:48px;
+  margin:0 auto 12px;
+  display:grid;place-items:center;
+  background:var(--amber-light);
+  border-radius:2px;
+}
+
+.upload-icon svg{width:22px;height:22px;color:var(--amber);}
+
+.upload-zone h3{
+  font-family:'Playfair Display',serif;
+  font-size:15px;
+  font-weight:700;
+  margin-bottom:4px;
+}
+
+.upload-zone p{font-size:12px;color:var(--ink3);}
+
+#fileInput{display:none;}
+
+/* ── Doc info card ─────────────────────────────────────── */
+.doc-card{
+  background:var(--ink);
+  border-radius:var(--radius);
+  padding:16px;
+  display:none;
+  animation:fadeUp 0.3s ease;
+}
+
+.doc-card-top{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  margin-bottom:12px;
+}
+
+.doc-icon{
+  width:36px;height:36px;min-width:36px;
+  background:rgba(196,135,42,0.15);
+  border-radius:2px;
+  display:grid;place-items:center;
+}
+
+.doc-icon svg{width:18px;height:18px;color:var(--amber);}
+
+.doc-name{
+  font-family:'Geist Mono',monospace;
+  font-size:12px;
+  color:var(--cream);
+  font-weight:400;
+  word-break:break-all;
+  line-height:1.4;
+}
+
+.doc-meta{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+
+.doc-stat{
+  background:rgba(245,240,232,0.05);
+  border-radius:2px;
+  padding:8px 10px;
+  text-align:center;
+}
+
+.doc-stat-val{
+  font-family:'Playfair Display',serif;
+  font-size:20px;
+  font-weight:700;
+  color:var(--amber);
+  display:block;
+  line-height:1;
+  margin-bottom:2px;
+}
+
+.doc-stat-lbl{
+  font-family:'Geist Mono',monospace;
+  font-size:9px;
+  color:rgba(245,240,232,0.4);
+  letter-spacing:1px;
+  text-transform:uppercase;
+}
+
+/* ── How it works ──────────────────────────────────────── */
+.steps{display:flex;flex-direction:column;gap:12px;}
+
+.step{
+  display:flex;
+  gap:12px;
+  align-items:flex-start;
+}
+
+.step-num{
+  width:24px;height:24px;min-width:24px;
+  background:var(--amber);
+  border-radius:50%;
+  display:grid;place-items:center;
+  font-family:'Geist Mono',monospace;
+  font-size:11px;
+  font-weight:500;
+  color:var(--ink);
+}
+
+.step-text{font-size:13px;color:var(--ink2);line-height:1.5;padding-top:2px;}
+.step-text strong{color:var(--ink);font-weight:500;}
+
+/* ── Tech stack badges ─────────────────────────────────── */
+.stack-grid{display:flex;flex-wrap:wrap;gap:6px;}
+
+.stack-badge{
+  font-family:'Geist Mono',monospace;
+  font-size:10px;
+  background:var(--cream);
+  border:1px solid var(--border);
+  border-radius:2px;
+  padding:4px 8px;
+  color:var(--ink2);
+  letter-spacing:0.3px;
+}
+
+/* ── Main panel ────────────────────────────────────────── */
+.main{
+  display:flex;
+  flex-direction:column;
+  position:relative;
+  z-index:1;
+}
+
+/* ── Chat area ─────────────────────────────────────────── */
+.chat-area{
+  flex:1;
+  padding:40px 48px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:32px;
+  max-height:calc(100vh - 53px - 120px);
+}
+
+/* Empty state */
+.empty-state{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:60px 20px;
+  gap:16px;
+}
+
+.empty-glyph{
+  font-family:'Playfair Display',serif;
+  font-size:80px;
+  line-height:1;
+  color:var(--border2);
+  margin-bottom:8px;
+}
+
+.empty-state h2{
+  font-family:'Playfair Display',serif;
+  font-size:26px;
+  font-weight:700;
+  color:var(--ink2);
+}
+
+.empty-state p{
+  color:var(--ink3);
+  max-width:360px;
+  font-size:14px;
+}
+
+.sample-qs{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-top:8px;
+}
+
+.sample-q{
+  background:var(--cream2);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:10px 16px;
+  font-size:13px;
+  color:var(--ink2);
+  cursor:pointer;
+  text-align:left;
+  transition:all 0.15s;
+  font-family:'Instrument Sans',sans-serif;
+}
+
+.sample-q:hover{
+  border-color:var(--amber);
+  background:var(--amber-pale);
+  color:var(--ink);
+}
+
+/* ── Message bubbles ───────────────────────────────────── */
+.msg{animation:fadeUp 0.35s ease;}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(12px);}
+  to{opacity:1;transform:translateY(0);}
+}
+
+.msg-q{
+  display:flex;
+  justify-content:flex-end;
+  gap:12px;
+}
+
+.msg-q-bubble{
+  background:var(--ink);
+  color:var(--cream);
+  border-radius:var(--radius) var(--radius) 2px var(--radius);
+  padding:14px 18px;
+  max-width:72%;
+  font-size:15px;
+  line-height:1.6;
+  box-shadow:var(--shadow);
+}
+
+.msg-a{display:flex;gap:12px;align-items:flex-start;}
+
+.msg-avatar{
+  width:34px;height:34px;min-width:34px;
+  background:var(--amber);
+  border-radius:2px;
+  display:grid;place-items:center;
+  font-family:'Playfair Display',serif;
+  font-size:14px;
+  font-weight:900;
+  color:var(--ink);
+  margin-top:2px;
+}
+
+.msg-a-content{flex:1;}
+
+.msg-a-bubble{
+  background:white;
+  border:1px solid var(--border);
+  border-radius:2px var(--radius) var(--radius) var(--radius);
+  padding:16px 20px;
+  font-size:14.5px;
+  line-height:1.75;
+  color:var(--ink);
+  box-shadow:var(--shadow);
+}
+
+.msg-a-bubble p+p{margin-top:10px;}
+
+/* Source citations */
+.sources{
+  margin-top:12px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+
+.source-label{
+  font-family:'Geist Mono',monospace;
+  font-size:10px;
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  color:var(--ink3);
+  margin-bottom:2px;
+}
+
+.source-item{
+  background:var(--cream2);
+  border:1px solid var(--border);
+  border-left:3px solid var(--amber);
+  border-radius:0 var(--radius) var(--radius) 0;
+  padding:8px 12px;
+  font-size:12px;
+  color:var(--ink2);
+  line-height:1.5;
+}
+
+.source-pg{
+  font-family:'Geist Mono',monospace;
+  font-size:10px;
+  color:var(--amber);
+  font-weight:500;
+  margin-bottom:2px;
+}
+
+/* ── Thinking indicator ────────────────────────────────── */
+.thinking{display:flex;gap:5px;padding:4px 0;}
+.thinking span{
+  width:7px;height:7px;
+  background:var(--border2);
+  border-radius:50%;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+.thinking span:nth-child(2){animation-delay:0.2s;}
+.thinking span:nth-child(3){animation-delay:0.4s;}
+
+@keyframes pulse{
+  0%,80%,100%{opacity:0.3;transform:scale(0.85);}
+  40%{opacity:1;transform:scale(1);}
+}
+
+/* ── Input bar ─────────────────────────────────────────── */
+.input-bar{
+  background:var(--cream2);
+  border-top:1px solid var(--border);
+  padding:20px 48px;
+}
+
+.input-wrap{
+  display:flex;
+  gap:10px;
+  background:white;
+  border:1.5px solid var(--border);
+  border-radius:var(--radius);
+  padding:4px 4px 4px 16px;
+  transition:border-color 0.2s;
+  box-shadow:var(--shadow);
+}
+
+.input-wrap:focus-within{border-color:var(--amber);}
+
+#questionInput{
+  flex:1;
+  background:transparent;
+  border:none;
+  outline:none;
+  font-family:'Instrument Sans',sans-serif;
+  font-size:15px;
+  color:var(--ink);
+  padding:10px 0;
+  resize:none;
+  height:44px;
+  min-height:44px;
+  max-height:120px;
+}
+
+#questionInput::placeholder{color:var(--ink3);}
+
+#askBtn{
+  background:var(--ink);
+  color:var(--cream);
+  border:none;
+  border-radius:2px;
+  width:44px;height:44px;
+  display:grid;place-items:center;
+  cursor:pointer;
+  transition:all 0.15s;
+  flex-shrink:0;
+}
+
+#askBtn:hover{background:var(--amber);}
+#askBtn:disabled{opacity:0.35;cursor:not-allowed;}
+#askBtn svg{width:18px;height:18px;}
+
+.input-hint{
+  font-family:'Geist Mono',monospace;
+  font-size:10px;
+  color:var(--ink3);
+  margin-top:8px;
+  letter-spacing:0.3px;
+}
+
+/* ── Toasts ────────────────────────────────────────────── */
+.toast{
+  position:fixed;
+  bottom:24px;right:24px;
+  background:var(--ink);
+  color:var(--cream);
+  border-radius:var(--radius);
+  padding:14px 20px;
+  font-size:13px;
+  box-shadow:var(--shadow-lg);
+  z-index:999;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  animation:fadeUp 0.3s ease;
+  max-width:360px;
+  border-left:3px solid var(--amber);
+}
+
+.toast.error{border-left-color:var(--rust);}
+.toast.success{border-left-color:var(--sage);}
+
+/* ── Upload progress ───────────────────────────────────── */
+.upload-progress{
+  height:3px;
+  background:var(--border);
+  border-radius:2px;
+  overflow:hidden;
+  margin-top:12px;
+  display:none;
+}
+
+.upload-progress-fill{
+  height:100%;
+  background:var(--amber);
+  border-radius:2px;
+  width:0%;
+  transition:width 0.4s ease;
+}
+
+/* ── Scrollbar ─────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--ink3);}
+
+/* ── Responsive ────────────────────────────────────────── */
+@media(max-width:768px){
+  body{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;}
+  .sidebar{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);}
+  .chat-area{padding:24px 20px;max-height:none;}
+  .input-bar{padding:16px 20px;}
+}
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<header class="topbar">
+  <div style="display:flex;align-items:baseline;">
+    <div class="brand">Le<em>x</em>is</div>
+    <div class="brand-sub">Document Q&amp;A</div>
+  </div>
+  <div class="topbar-right" id="statusIndicator">○ &nbsp;No document loaded</div>
+</header>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+
+  <!-- Upload -->
+  <div>
+    <div class="section-label">Document</div>
+    <div class="upload-zone" id="uploadZone">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <line x1="9" y1="15" x2="15" y2="15"/>
+        </svg>
+      </div>
+      <h3>Upload Document</h3>
+      <p>PDF, DOCX, or TXT<br>Drag & drop or click</p>
+      <div class="upload-progress" id="uploadProgress">
+        <div class="upload-progress-fill" id="uploadProgressFill"></div>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept=".pdf,.docx,.doc,.txt" />
+  </div>
+
+  <!-- Doc Info -->
+  <div class="doc-card" id="docCard">
+    <div class="doc-card-top">
+      <div class="doc-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+      </div>
+      <div class="doc-name" id="docName">—</div>
+    </div>
+    <div class="doc-meta">
+      <div class="doc-stat">
+        <span class="doc-stat-val" id="statPages">—</span>
+        <span class="doc-stat-lbl">Pages</span>
+      </div>
+      <div class="doc-stat">
+        <span class="doc-stat-val" id="statChunks">—</span>
+        <span class="doc-stat-lbl">Chunks</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- How it works -->
+  <div>
+    <div class="section-label">How It Works</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text"><strong>Parse</strong> — Document is split into overlapping text chunks</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-text"><strong>Embed</strong> — Each chunk is converted to a vector via MiniLM</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text"><strong>Index</strong> — Vectors stored in a FAISS index for fast search</div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-text"><strong>Retrieve</strong> — Your question fetches the top-k relevant chunks</div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-text"><strong>Generate</strong> — Claude reads chunks and writes a grounded answer</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stack -->
+  <div>
+    <div class="section-label">Tech Stack</div>
+    <div class="stack-grid">
+      <span class="stack-badge">FastAPI</span>
+      <span class="stack-badge">LangChain</span>
+      <span class="stack-badge">FAISS</span>
+      <span class="stack-badge">Claude Sonnet</span>
+      <span class="stack-badge">MiniLM</span>
+      <span class="stack-badge">PyPDF</span>
+      <span class="stack-badge">RAG</span>
+    </div>
+  </div>
+
+</aside>
+
+<!-- Main Chat -->
+<main class="main">
+
+  <div class="chat-area" id="chatArea">
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-glyph">§</div>
+      <h2>Ask your document anything</h2>
+      <p>Upload a PDF, contract, report, or manual — then interrogate it like a expert analyst.</p>
+      <div class="sample-qs" id="sampleQs">
+        <button class="sample-q" onclick="useSample(this)">What is the main purpose of this document?</button>
+        <button class="sample-q" onclick="useSample(this)">Summarize the key findings or conclusions.</button>
+        <button class="sample-q" onclick="useSample(this)">What are the obligations of each party?</button>
+        <button class="sample-q" onclick="useSample(this)">List all dates and deadlines mentioned.</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input bar -->
+  <div class="input-bar">
+    <div class="input-wrap">
+      <textarea
+        id="questionInput"
+        placeholder="Ask a question about your document…"
+        rows="1"
+      ></textarea>
+      <button id="askBtn" disabled title="Ask">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <div class="input-hint">↵ enter to send &nbsp;·&nbsp; answers grounded in your document only</div>
+  </div>
+
+</main>
+
+<script>
+const API = 'http://localhost:8000';
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const chatArea = document.getElementById('chatArea');
+const emptyState = document.getElementById('emptyState');
+const questionInput = document.getElementById('questionInput');
+const askBtn = document.getElementById('askBtn');
+const docCard = document.getElementById('docCard');
+const docName = document.getElementById('docName');
+const statPages = document.getElementById('statPages');
+const statChunks = document.getElementById('statChunks');
+const statusIndicator = document.getElementById('statusIndicator');
+const uploadProgress = document.getElementById('uploadProgress');
+const uploadProgressFill = document.getElementById('uploadProgressFill');
+
+let docLoaded = false;
+
+// ── Upload ───────────────────────────────────────────────────────────────────
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+async function handleFile(file) {
+  const allowed = ['.pdf','.docx','.doc','.txt'];
+  const ext = '.' + file.name.split('.').pop().toLowerCase();
+  if (!allowed.includes(ext)) { toast('Unsupported file type. Use PDF, DOCX, or TXT.', 'error'); return; }
+
+  uploadProgress.style.display = 'block';
+  let w = 0;
+  const iv = setInterval(() => {
+    w = Math.min(w + Math.random() * 12, 88);
+    uploadProgressFill.style.width = w + '%';
+  }, 300);
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  try {
+    const res = await fetch(`${API}/upload`, { method: 'POST', body: fd });
+    const data = await res.json();
+
+    clearInterval(iv);
+    uploadProgressFill.style.width = '100%';
+    setTimeout(() => { uploadProgress.style.display = 'none'; uploadProgressFill.style.width = '0'; }, 600);
+
+    if (!res.ok) throw new Error(data.detail || 'Upload failed');
+
+    docName.textContent = data.filename;
+    statPages.textContent = data.pages;
+    statChunks.textContent = data.chunks;
+    docCard.style.display = 'block';
+    docLoaded = true;
+    askBtn.disabled = false;
+    statusIndicator.innerHTML = '● &nbsp;' + data.filename;
+    toast(`Indexed ${data.chunks} chunks from ${data.pages} page(s)`, 'success');
+
+  } catch (err) {
+    clearInterval(iv);
+    uploadProgress.style.display = 'none';
+    toast('Upload failed: ' + err.message, 'error');
+  }
+}
+
+// ── Ask ──────────────────────────────────────────────────────────────────────
+askBtn.addEventListener('click', sendQuestion);
+questionInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); }
+});
+
+function useSample(btn) {
+  questionInput.value = btn.textContent;
+  if (docLoaded) sendQuestion();
+  else toast('Upload a document first, then ask questions.', 'error');
+}
+
+async function sendQuestion() {
+  const q = questionInput.value.trim();
+  if (!q || !docLoaded) return;
+
+  // Hide empty state
+  if (emptyState) emptyState.style.display = 'none';
+
+  // User bubble
+  appendMessage('q', q);
+  questionInput.value = '';
+  askBtn.disabled = true;
+
+  // Thinking bubble
+  const thinkId = appendThinking();
+
+  try {
+    const res = await fetch(`${API}/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Request failed');
+
+    removeThinking(thinkId);
+    appendAnswer(data.answer, data.sources);
+
+  } catch (err) {
+    removeThinking(thinkId);
+    appendAnswer('⚠ ' + err.message, []);
+    toast(err.message, 'error');
+  } finally {
+    askBtn.disabled = false;
+    chatArea.scrollTop = chatArea.scrollHeight;
+  }
+}
+
+function appendMessage(type, text) {
+  const div = document.createElement('div');
+  div.className = `msg msg-${type}`;
+  if (type === 'q') {
+    div.innerHTML = `<div class="msg-q-bubble">${escHtml(text)}</div>`;
+  }
+  chatArea.appendChild(div);
+  chatArea.scrollTop = chatArea.scrollHeight;
+  return div;
+}
+
+function appendThinking() {
+  const id = 'think-' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'msg msg-a';
+  div.id = id;
+  div.innerHTML = `
+    <div class="msg-avatar">L</div>
+    <div class="msg-a-content">
+      <div class="msg-a-bubble">
+        <div class="thinking"><span></span><span></span><span></span></div>
+      </div>
+    </div>`;
+  chatArea.appendChild(div);
+  chatArea.scrollTop = chatArea.scrollHeight;
+  return id;
+}
+
+function removeThinking(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function appendAnswer(text, sources) {
+  const div = document.createElement('div');
+  div.className = 'msg msg-a';
+
+  let sourcesHtml = '';
+  if (sources && sources.length) {
+    const items = sources.slice(0, 3).map(s => `
+      <div class="source-item">
+        <div class="source-pg">Page ${s.page !== '?' ? +s.page + 1 : '—'}</div>
+        ${escHtml(s.snippet)}
+      </div>`).join('');
+    sourcesHtml = `
+      <div class="sources">
+        <div class="source-label">Sources</div>
+        ${items}
+      </div>`;
+  }
+
+  const formatted = escHtml(text).replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
+
+  div.innerHTML = `
+    <div class="msg-avatar">L</div>
+    <div class="msg-a-content">
+      <div class="msg-a-bubble"><p>${formatted}</p></div>
+      ${sourcesHtml}
+    </div>`;
+  chatArea.appendChild(div);
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function escHtml(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${msg}</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ── Auto-resize textarea ──────────────────────────────────────────────────────
+questionInput.addEventListener('input', () => {
+  questionInput.style.height = '44px';
+  questionInput.style.height = Math.min(questionInput.scrollHeight, 120) + 'px';
+});
+</script>
+</body>
+</html>
