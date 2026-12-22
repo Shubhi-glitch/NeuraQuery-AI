@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Lexis — Document Q&A</title>
+<title>NeuraQuery AI — Document Q&A</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Geist+Mono:wght@300;400;500&family=Instrument+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
@@ -574,7 +574,7 @@ body::before{
 <!-- Top Bar -->
 <header class="topbar">
   <div style="display:flex;align-items:baseline;">
-    <div class="brand">Le<em>x</em>is</div>
+    <div class="brand">Neura<em>Query</em></div>
     <div class="brand-sub">Document Q&amp;A</div>
   </div>
   <div class="topbar-right" id="statusIndicator">○ &nbsp;No document loaded</div>
@@ -601,7 +601,7 @@ body::before{
         <div class="upload-progress-fill" id="uploadProgressFill"></div>
       </div>
     </div>
-    <input type="file" id="fileInput" accept=".pdf,.docx,.doc,.txt" />
+    <input type="file" id="fileInput" accept=".pdf,.docx,.txt" />
   </div>
 
   <!-- Doc Info -->
@@ -651,7 +651,7 @@ body::before{
       </div>
       <div class="step">
         <div class="step-num">5</div>
-        <div class="step-text"><strong>Generate</strong> — Claude reads chunks and writes a grounded answer</div>
+        <div class="step-text"><strong>Generate</strong> — Llama 3.1 reads the chunks and writes a grounded answer</div>
       </div>
     </div>
   </div>
@@ -663,7 +663,7 @@ body::before{
       <span class="stack-badge">FastAPI</span>
       <span class="stack-badge">LangChain</span>
       <span class="stack-badge">FAISS</span>
-      <span class="stack-badge">Claude Sonnet</span>
+      <span class="stack-badge">Llama 3.1 on Groq</span>
       <span class="stack-badge">MiniLM</span>
       <span class="stack-badge">PyPDF</span>
       <span class="stack-badge">RAG</span>
@@ -680,7 +680,7 @@ body::before{
     <div class="empty-state" id="emptyState">
       <div class="empty-glyph">§</div>
       <h2>Ask your document anything</h2>
-      <p>Upload a PDF, contract, report, or manual — then interrogate it like a expert analyst.</p>
+      <p>Upload a PDF, contract, report, or manual — then question it like an expert analyst.</p>
       <div class="sample-qs" id="sampleQs">
         <button class="sample-q" onclick="useSample(this)">What is the main purpose of this document?</button>
         <button class="sample-q" onclick="useSample(this)">Summarize the key findings or conclusions.</button>
@@ -711,7 +711,7 @@ body::before{
 </main>
 
 <script>
-const API = 'http://localhost:8000';
+const API = ''; // the API serves this page
 const uploadZone = document.getElementById('uploadZone');
 const fileInput = document.getElementById('fileInput');
 const chatArea = document.getElementById('chatArea');
@@ -740,7 +740,7 @@ uploadZone.addEventListener('drop', e => {
 fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
 
 async function handleFile(file) {
-  const allowed = ['.pdf','.docx','.doc','.txt'];
+  const allowed = ['.pdf','.docx','.txt'];
   const ext = '.' + file.name.split('.').pop().toLowerCase();
   if (!allowed.includes(ext)) { toast('Unsupported file type. Use PDF, DOCX, or TXT.', 'error'); return; }
 
@@ -770,7 +770,7 @@ async function handleFile(file) {
     docCard.style.display = 'block';
     docLoaded = true;
     askBtn.disabled = false;
-    statusIndicator.innerHTML = '● &nbsp;' + data.filename;
+    statusIndicator.textContent = '● ' + data.filename;
     toast(`Indexed ${data.chunks} chunks from ${data.pages} page(s)`, 'success');
 
   } catch (err) {
@@ -846,7 +846,7 @@ function appendThinking() {
   div.className = 'msg msg-a';
   div.id = id;
   div.innerHTML = `
-    <div class="msg-avatar">L</div>
+    <div class="msg-avatar">N</div>
     <div class="msg-a-content">
       <div class="msg-a-bubble">
         <div class="thinking"><span></span><span></span><span></span></div>
@@ -870,7 +870,7 @@ function appendAnswer(text, sources) {
   if (sources && sources.length) {
     const items = sources.slice(0, 3).map(s => `
       <div class="source-item">
-        <div class="source-pg">Page ${s.page !== '?' ? +s.page + 1 : '—'}</div>
+        <div class="source-pg">Page ${+s.page}</div>
         ${escHtml(s.snippet)}
       </div>`).join('');
     sourcesHtml = `
@@ -883,7 +883,7 @@ function appendAnswer(text, sources) {
   const formatted = escHtml(text).replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
 
   div.innerHTML = `
-    <div class="msg-avatar">L</div>
+    <div class="msg-avatar">N</div>
     <div class="msg-a-content">
       <div class="msg-a-bubble"><p>${formatted}</p></div>
       ${sourcesHtml}
@@ -900,7 +900,7 @@ function escHtml(t) {
 function toast(msg, type = 'info') {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `<span>${msg}</span>`;
+  el.append(Object.assign(document.createElement('span'), { textContent: msg }));
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 4000);
 }
